@@ -13,7 +13,7 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { TimeTreeAuthManager } from './client/auth.js';
 import { TimeTreeAPIClient } from './client/api.js';
 import { registerTools, toolResult } from './tools/index.js';
-import { CONFIRM_TIMEOUT_MS, confirmBeforeRunning, markConfirmed } from './tools/confirmation.js';
+import { CONFIRM_TIMEOUT_MS, confirmationState, confirmBeforeRunning, markConfirmed } from './tools/confirmation.js';
 import { logger, summarizeToolArguments } from './utils/logger.js';
 import { SERVER_VERSION as VERSION } from './config/config.js';
 import { fetchNewerVersion, formatUpdateNotice } from './utils/update-check.js';
@@ -96,6 +96,7 @@ async function main() {
         capabilities: { tools: {} },
         instructions: SERVER_INSTRUCTIONS,
         inputRequired: { roundTimeoutMs: CONFIRM_TIMEOUT_MS },
+        requestState: { verify: confirmationState.verify },
       }
     );
 
@@ -125,7 +126,14 @@ async function main() {
         // 2026-07-28 requests carry client capabilities per request; 2025 connections negotiated them once.
         const envelope = ctx.mcpReq.envelope as Record<string, ClientCapabilities | undefined> | undefined;
         const capabilities = envelope?.['io.modelcontextprotocol/clientCapabilities'] ?? server.getClientCapabilities();
-        const confirmation = await confirmBeforeRunning(apiClient, name, args, capabilities, ctx.mcpReq.inputResponses);
+        const confirmation = await confirmBeforeRunning(
+          apiClient,
+          name,
+          args,
+          capabilities,
+          ctx.mcpReq.inputResponses,
+          ctx.mcpReq.requestState()
+        );
         if (confirmation && confirmation !== 'confirmed') {
           return confirmation;
         }

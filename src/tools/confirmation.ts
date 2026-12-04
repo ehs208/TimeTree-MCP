@@ -3,7 +3,8 @@
  * Clients that do not declare form elicitation get the old behavior: the tool runs directly.
  */
 
-import { inputRequired, inputResponse } from '@modelcontextprotocol/server';
+import { createHash, randomBytes } from 'node:crypto';
+import { createRequestStateCodec, inputRequired, inputResponse } from '@modelcontextprotocol/server';
 import type { InputResponses } from '@modelcontextprotocol/server';
 import type { TimeTreeAPIClient } from '../client/api.js';
 import { logger } from '../utils/logger.js';
@@ -24,6 +25,22 @@ const CONFIRM_SCHEMA = {
 /** Shorter than the roughly 180 s clients allow a tool call, so a missed prompt ends in our clear refusal. */
 export const CONFIRM_TIMEOUT_MS = 120_000;
 
+/**
+ * Seals a fingerprint of the prompted call into requestState, so an answer only counts for the call
+ * the user was shown, and only until the timeout. One stdio process serves every round, so a
+ * per-process key works. Pass `verify` as ServerOptions.requestState.verify.
+ */
+export const confirmationState = createRequestStateCodec<string>({
+  key: randomBytes(32),
+  ttlSeconds: CONFIRM_TIMEOUT_MS / 1000,
+});
+
+const fingerprint = (toolName: string, args: unknown) =>
+  createHash('sha256').update(JSON.stringify([toolName, args])).digest('base64url');
+
+/** Upstream text is written by any calendar member: keep it to one short line inside the quotes. */
+const quote = (text: string) => `"${text.replace(/[\s"]+/g, ' ').trim().slice(0, 80)}"`;
+
 const NOT_CONFIRMED = {
   content: [{
     type: 'text' as const,
@@ -32,15 +49,18 @@ const NOT_CONFIRMED = {
   isError: true,
 };
 
-async function eventLabel(api: TimeTreeAPIClient, calendarId: string, uuid: string, at?: number) {
+/** undefined when the item is not a memo but the caller asked for one: the tool reports that itself. */
+async function eventLabel(api: TimeTreeAPIClient, calendarId: string, uuid: string, at?: number, memo = false) {
   try {
     const event = await api.getEvent(calendarId, uuid);
+    if (memo && event.category !== 2) return undefined;
+    // All-day start_at is UTC midnight, so show it as a UTC date.
     const when = new Date(at ?? event.start_at).toLocaleString('sv-SE', {
-      timeZone: event.start_timezone || 'UTC',
+      timeZone: event.all_day ? 'UTC' : event.start_timezone || 'UTC',
       dateStyle: 'short',
-      ...(event.all_day && at === undefined ? {} : { timeStyle: 'short' }),
+      ...(event.all_day ? {} : { timeStyle: 'short' }),
     });
-    return `"${event.title}" (${when})`;
+    return `${quote(event.title)} (${when})`;
   } catch (error) {
     logger.warn('Could not load the event for the confirmation prompt', { error });
     return 'this item';
@@ -68,8 +88,8 @@ const DESCRIBE: Record<string, Describe> = {
   delete_memo: async (api, args) => {
     const input = DeleteMemoInputSchema.safeParse(args);
     if (!input.success) return undefined;
-    const label = await eventLabel(api, String(input.data.calendar_id), input.data.memo_uuid);
-    return `Delete the memo ${label}? This cannot be undone.`;
+    const label = await eventLabel(api, String(input.data.calendar_id), input.data.memo_uuid, undefined, true);
+    return label && `Delete the memo ${label}? This cannot be undone.`;
   },
   delete_event_comment: async (api, args) => {
     const input = DeleteEventCommentInputSchema.safeParse(args);
@@ -84,7 +104,7 @@ const DESCRIBE: Record<string, Describe> = {
     try {
       const members = await api.getCalendarVirtualUsers(String(input.data.calendar_id));
       const member = members.find((m) => m.uuid === input.data.virtual_member_uuid);
-      if (member?.name) name = `"${member.name}"`;
+      if (member?.name) name = quote(member.name);
     } catch (error) {
       logger.warn('Could not load virtual members for the confirmation prompt', { error });
     }
@@ -95,7 +115,7 @@ const DESCRIBE: Record<string, Describe> = {
     if (!input.success) return undefined;
     const changes = input.data.labels.map((label) => {
       const parts = [
-        label.name !== undefined ? `name "${label.name}"` : '',
+        label.name !== undefined ? `name ${quote(label.name)}` : '',
         label.color !== undefined ? `color ${label.color}` : '',
       ].filter(Boolean);
       return `label ${label.id}: ${parts.join(', ') || 'no change'}`;
@@ -138,7 +158,9 @@ export async function confirmBeforeRunning(
   toolName: string,
   args: unknown,
   capabilities: ClientCapabilities,
-  responses: InputResponses | Record<string, unknown> | undefined
+  responses: InputResponses | Record<string, unknown> | undefined,
+  /** The verified requestState payload echoed by the client, if any. */
+  echoedState: unknown
 ) {
   const describe = DESCRIBE[toolName];
   if (!describe) return undefined;
@@ -154,7 +176,10 @@ export async function confirmBeforeRunning(
 
   const answer = inputResponse(responses, CONFIRM_KEY);
   if (answer.kind === 'elicit') {
-    const confirmed = answer.action === 'accept' && answer.content?.[CONFIRM_KEY] === true;
+    const confirmed =
+      answer.action === 'accept' &&
+      answer.content?.[CONFIRM_KEY] === true &&
+      echoedState === fingerprint(toolName, args);
     logger.info('Confirmation answered', { tool: toolName, action: answer.action, confirmed });
     return confirmed ? 'confirmed' as const : NOT_CONFIRMED;
   }
@@ -163,5 +188,6 @@ export async function confirmBeforeRunning(
   if (message === undefined) return undefined;
   return inputRequired({
     inputRequests: { [CONFIRM_KEY]: inputRequired.elicit({ message, requestedSchema: CONFIRM_SCHEMA }) },
+    requestState: await confirmationState.mint(fingerprint(toolName, args)),
   });
 }
