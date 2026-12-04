@@ -24,6 +24,7 @@ All clients use the same basic configuration format:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
+| `TIMETREE_CONFIRM_DESTRUCTIVE` | `true` | Set to `false` to skip the confirmation form before delete tools and `update_calendar_labels` (clients without elicitation never show it) |
 | `TIMETREE_UPDATE_CHECK` | `true` | Set to `false` to skip the startup check for a newer version (see [UPDATING.md](UPDATING.md#update-notifications)) |
 
 ## Supported Clients

@@ -7,15 +7,13 @@
  * Use at your own risk.
  */
 
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import {
-  CallToolRequestSchema,
-  ListToolsRequestSchema,
-} from '@modelcontextprotocol/sdk/types.js';
+import { Server } from '@modelcontextprotocol/server';
+import type { CallToolResult, ClientCapabilities, ListToolsResult } from '@modelcontextprotocol/server';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { TimeTreeAuthManager } from './client/auth.js';
 import { TimeTreeAPIClient } from './client/api.js';
 import { registerTools, toolResult } from './tools/index.js';
+import { CONFIRM_TIMEOUT_MS, confirmBeforeRunning, markConfirmed } from './tools/confirmation.js';
 import { logger, summarizeToolArguments } from './utils/logger.js';
 import { SERVER_VERSION as VERSION } from './config/config.js';
 import { fetchNewerVersion, formatUpdateNotice } from './utils/update-check.js';
@@ -76,20 +74,6 @@ async function main() {
   // Initialize API client
   const apiClient = new TimeTreeAPIClient(authManager);
 
-  // Create MCP server
-  const server = new Server(
-    {
-      name: 'timetree-mcp',
-      version: VERSION,
-    },
-    {
-      capabilities: {
-        tools: {},
-      },
-      instructions: SERVER_INSTRUCTIONS,
-    }
-  );
-
   // Register tools
   const tools = registerTools(apiClient);
 
@@ -104,49 +88,67 @@ async function main() {
     });
   }
 
-  // Handle list_tools request
-  server.setRequestHandler(ListToolsRequestSchema, async () => {
-    return {
+  // serveStdio answers both the 2025 initialize handshake and 2026-07-28 clients from this factory.
+  const buildServer = () => {
+    const server = new Server(
+      { name: 'timetree-mcp', version: VERSION },
+      {
+        capabilities: { tools: {} },
+        instructions: SERVER_INSTRUCTIONS,
+        inputRequired: { roundTimeoutMs: CONFIRM_TIMEOUT_MS },
+      }
+    );
+
+    server.setRequestHandler('tools/list', async () => ({
       tools: tools.map((tool) => ({
         name: tool.name,
         description: tool.description,
         inputSchema: tool.inputSchema,
         outputSchema: tool.outputSchema,
         annotations: tool.annotations,
-      })),
-    };
-  });
+      })) as ListToolsResult['tools'],
+    }));
 
-  // Handle call_tool request
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
-    const { name, arguments: args } = request.params;
+    server.setRequestHandler('tools/call', async (request, ctx) => {
+      const { name, arguments: args } = request.params;
 
-    logger.info('Tool called', { name, ...summarizeToolArguments(args) });
+      logger.info('Tool called', { name, ...summarizeToolArguments(args) });
 
-    const tool = tools.find((t) => t.name === name);
+      const tool = tools.find((t) => t.name === name);
 
-    if (!tool) {
-      logger.error('Unknown tool', { name });
-      throw new Error(`Unknown tool: ${name}`);
-    }
-
-    try {
-      const result = toolResult(tool, await tool.handler(args));
-      if (!updateNotice) {
-        return result;
+      if (!tool) {
+        logger.error('Unknown tool', { name });
+        throw new Error(`Unknown tool: ${name}`);
       }
-      const notice = updateNotice;
-      updateNotice = null;
-      return { ...result, content: [...result.content, { type: 'text', text: notice }] };
-    } catch (error) {
-      logger.error('Tool execution failed', { name, error });
-      throw error;
-    }
-  });
+
+      try {
+        // 2026-07-28 requests carry client capabilities per request; 2025 connections negotiated them once.
+        const envelope = ctx.mcpReq.envelope as Record<string, ClientCapabilities | undefined> | undefined;
+        const capabilities = envelope?.['io.modelcontextprotocol/clientCapabilities'] ?? server.getClientCapabilities();
+        const confirmation = await confirmBeforeRunning(apiClient, name, args, capabilities, ctx.mcpReq.inputResponses);
+        if (confirmation && confirmation !== 'confirmed') {
+          return confirmation;
+        }
+
+        const output = await tool.handler(args);
+        const result = toolResult(tool, confirmation === 'confirmed' ? markConfirmed(output) : output) as CallToolResult;
+        if (!updateNotice) {
+          return result;
+        }
+        const notice = updateNotice;
+        updateNotice = null;
+        return { ...result, content: [...result.content, { type: 'text', text: notice }] };
+      } catch (error) {
+        logger.error('Tool execution failed', { name, error });
+        throw error;
+      }
+    });
+
+    return server;
+  };
 
   // Start server with stdio transport
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
+  const handle = serveStdio(buildServer, { onerror: (error) => logger.error('MCP connection error', { error }) });
 
   logger.info('TimeTree MCP Server is running');
   logger.info('Available tools registered', { total: tools.length, tool_names: tools.map((tool) => tool.name) });
@@ -154,13 +156,13 @@ async function main() {
   // Handle graceful shutdown
   process.on('SIGINT', async () => {
     logger.info('Shutting down TimeTree MCP Server');
-    await server.close();
+    await handle.close();
     process.exit(0);
   });
 
   process.on('SIGTERM', async () => {
     logger.info('Shutting down TimeTree MCP Server');
-    await server.close();
+    await handle.close();
     process.exit(0);
   });
 }

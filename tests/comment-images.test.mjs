@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
-import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
+import { isCallToolResult } from '@modelcontextprotocol/server';
 import { TimeTreeAPIClient } from '../.test-dist/client/api.js';
 import { downloadCommentImage } from '../.test-dist/utils/comment-image.js';
 import { createGetEventCommentImageTool, createListEventCommentsTool } from '../.test-dist/tools/comment-tools.js';
@@ -58,7 +58,7 @@ test('image tool resolves an authorized comment, rate limits both reads, and ret
     image_index: 0, filename: 'example.png', width: 1, height: '1', mime_type: 'image/png', byte_size: png.length,
   });
   assert.deepEqual(result.content[1], { type: 'image', data: png.toString('base64'), mimeType: 'image/png' });
-  assert.ok(CallToolResultSchema.safeParse(result).success);
+  assert.ok(isCallToolResult(result));
   assert.doesNotMatch(JSON.stringify(result.structuredContent), /object_key|calendar\/example|private_field/);
 });
 
