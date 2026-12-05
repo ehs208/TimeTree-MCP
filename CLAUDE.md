@@ -27,6 +27,7 @@ The server currently exposes tools for:
 - Reading and updating calendar labels.
 - Reading calendar members, and reading and managing virtual members.
 - Reading public holidays and recent calendar activity.
+- Two read-only prompts: `weekly_briefing` and `find_free_time`.
 
 Write operations depend on TimeTree web authentication and CSRF handling. Keep error messages clear, but do not expose internal auth material.
 
@@ -36,6 +37,7 @@ Write operations depend on TimeTree web authentication and CSRF handling. Keep e
 - `src/config/config.ts` - TimeTree constants, API paths, and client metadata.
 - `src/client/auth.ts` - Email/password authentication, CSRF extraction, and session state coordination.
 - `src/client/api.ts` - TimeTree HTTP client operations, pagination, and domain-specific API methods.
+- `src/tools/prompts.ts` - MCP prompts (`weekly_briefing`, `find_free_time`) served by `src/index.ts`.
 - `src/tools/confirmation.ts` - Elicitation prompts that confirm destructive tools before `src/index.ts` runs them.
 - `src/tools/` - MCP tool definitions, input/output shaping, annotations, and output schemas (shared pieces in `shared-schemas.ts`).
 - `src/utils/recurrence.ts` - RRULE/EXDATE expansion and the series edits behind the occurrence tools.

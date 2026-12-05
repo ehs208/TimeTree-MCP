@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-05
+
+### Added
+- Two MCP prompts. `weekly_briefing` summarizes this week or next week day by day. `find_free_time` lists free slots of a given length in a date range and working hours. Both only read the calendars.
+
 ## [0.8.0] - 2026-12-05
 
 ### Added
