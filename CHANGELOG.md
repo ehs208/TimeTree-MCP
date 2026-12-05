@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.8.0] - 2026-12-04
+## [0.8.0] - 2026-12-05
 
 ### Added
 - Delete tools (`delete_event`, `delete_event_occurrence`, `delete_memo`, `delete_event_comment`, `delete_virtual_member`) and `update_calendar_labels` ask the user to confirm through an MCP elicitation form when the client supports one. The form names what will change, and nothing changes unless the user accepts within 2 minutes. Clients without elicitation run the tools as before; as of December 2026 that includes Claude Desktop. Turn it off with `TIMETREE_CONFIRM_DESTRUCTIVE=false`. When the user confirms, the tool result includes `user_confirmed: true`.
