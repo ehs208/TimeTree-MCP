@@ -36,6 +36,15 @@ Quick reference for using TimeTree MCP Server with AI assistants.
 | **get_holidays** | Get public holidays and memorial days for a date range |
 | **get_recent_activity** | See who recently created, changed, or deleted events and memos |
 
+## Prompts
+
+| Prompt | Arguments | What it asks the model to do |
+|--------|-----------|------------------------------|
+| **weekly_briefing** | `week` (`this` or `next`, default `this`), `calendar` (name, default all) | Read the week's events and summarize them day by day, with overlaps and what to prepare |
+| **find_free_time** | `duration` (required, e.g. `1 hour`), `range` (default `the next 7 days`), `hours` (default `09:00-18:00 on weekdays`), `calendar` (name, default all) | Read the events in the range and list up to 5 free slots |
+
+Both prompts only read: they tell the model not to create, change, or delete anything.
+
 ## Tool Details
 
 ### list_calendars

@@ -14,6 +14,7 @@ import { TimeTreeAuthManager } from './client/auth.js';
 import { TimeTreeAPIClient } from './client/api.js';
 import { registerTools, toolResult } from './tools/index.js';
 import { CONFIRM_TIMEOUT_MS, confirmationState, confirmBeforeRunning, markConfirmed } from './tools/confirmation.js';
+import { getPrompt, listPrompts } from './tools/prompts.js';
 import { logger, summarizeToolArguments } from './utils/logger.js';
 import { SERVER_VERSION as VERSION } from './config/config.js';
 import { fetchNewerVersion, formatUpdateNotice } from './utils/update-check.js';
@@ -93,7 +94,7 @@ async function main() {
     const server = new Server(
       { name: 'timetree-mcp', version: VERSION },
       {
-        capabilities: { tools: {} },
+        capabilities: { tools: {}, prompts: {} },
         instructions: SERVER_INSTRUCTIONS,
         inputRequired: { roundTimeoutMs: CONFIRM_TIMEOUT_MS },
         requestState: { verify: confirmationState.verify },
@@ -109,6 +110,9 @@ async function main() {
         annotations: tool.annotations,
       })) as ListToolsResult['tools'],
     }));
+
+    server.setRequestHandler('prompts/list', async () => ({ prompts: listPrompts() }));
+    server.setRequestHandler('prompts/get', async (request) => getPrompt(request.params.name, request.params.arguments));
 
     server.setRequestHandler('tools/call', async (request, ctx) => {
       const { name, arguments: args } = request.params;

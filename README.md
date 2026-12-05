@@ -38,6 +38,7 @@ Ask your AI assistant things like:
 - **Reads your calendars.** Events with date, keyword, and label filters. Recurring events are expanded into their actual dates.
 - **Reads comment images.** Pass images attached to event comments to your AI client, including images posted by free accounts.
 - **Changes them when you ask.** Create, update, copy, and delete events, memos, and comments, and rename or recolor labels. Change or delete a single occurrence of a recurring event, or it and the ones after it.
+- **Ready-made requests.** Two prompts, a weekly briefing and a free-time finder, read your calendars and answer in one step.
 - **Asks before deleting.** In clients that support confirmation forms, deleting anything or changing labels waits until you confirm.
 - **Manages virtual members.** Add, rename, or remove members without a TimeTree account, such as children or pets.
 - **Keeps you up to date.** See what changed since a given time, and who made recent changes.
@@ -127,6 +128,8 @@ Details: [docs/UPDATING.md](docs/UPDATING.md). Changes: [CHANGELOG.md](CHANGELOG
 Parameters and examples: [COMMANDS.md](COMMANDS.md)
 
 Before a delete tool or `update_calendar_labels` runs, the server asks you to confirm through an MCP elicitation form when your client supports one (for example Claude Code). If you decline, cancel, or do not answer within 2 minutes, nothing changes. Clients without forms run the tool directly, as before. As of December 2026 this includes Claude Desktop, which does not offer the form to extensions. To turn the form off, for example for an agent that runs unattended, set `TIMETREE_CONFIRM_DESTRUCTIVE=false` in the MCP `env`.
+
+The server also offers two MCP prompts in clients that show them, for example as `/mcp__timetree__weekly_briefing` in Claude Code (the middle part is the name you registered the server under). `weekly_briefing` summarizes this week or next week day by day. `find_free_time` lists free slots of a given length. Both only read your calendars.
 
 `create_calendar` requires a name (1–20 characters) and an explicit purpose. It does not invite members. Timeouts and server errors are not retried.
 If the creation response cannot be validated, check existing calendars before trying again.
