@@ -11,7 +11,7 @@ test('prompts are listed without their builders', () => {
 test('weekly_briefing defaults to this week on all calendars and reads only', () => {
   const text = getPrompt('weekly_briefing').messages[0].content.text;
   assert.match(text, /briefing of this week .* from all my calendars/);
-  assert.match(text, /get_events with start_after and start_before/);
+  assert.match(text, /start_after one day before the week .* keep only events that overlap the week/);
   assert.match(text, /Do not create, change, or delete/);
   assert.match(getPrompt('weekly_briefing', { week: 'Next', calendar: 'Family' }).messages[0].content.text, /next week .* "Family"/);
 });

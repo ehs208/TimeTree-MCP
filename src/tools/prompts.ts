@@ -14,6 +14,10 @@ interface PromptDefinition extends Prompt {
 const scope = (calendar: string | undefined) =>
   calendar ? `the calendar named "${calendar}"` : 'all my calendars';
 
+// get_events filters by start time with an exclusive lower bound, so fetch from a day earlier and keep overlaps.
+const fetchStep = (period: string) =>
+  `2. For each calendar, call get_events with start_after one day before ${period} and start_before at its end, as Unix milliseconds, so recurring events are expanded and events that began earlier are included. Then keep only events that overlap ${period}.`;
+
 const READ_ONLY = 'Only read the calendar. Do not create, change, or delete anything unless I ask afterwards.';
 
 const PROMPTS: PromptDefinition[] = [
@@ -31,7 +35,7 @@ const PROMPTS: PromptDefinition[] = [
         `Give me a briefing of ${which} (Monday to Sunday in my local time zone) from ${scope(calendar)} in TimeTree.`,
         '',
         '1. Call list_calendars to find the calendar IDs.',
-        '2. For each calendar, call get_events with start_after and start_before set to the week boundaries as Unix milliseconds, so recurring events are expanded.',
+        fetchStep('the week'),
         '3. Group the events by day. List all-day events first, then timed events with start and end time, title, calendar, and location.',
         '4. Point out overlapping events and busy days, then end with one line on what to prepare.',
         '',
@@ -54,7 +58,7 @@ const PROMPTS: PromptDefinition[] = [
         `Find free time slots of at least ${duration} in ${range || 'the next 7 days'}, within ${hours || '09:00-18:00 on weekdays'} in my local time zone, checking ${scope(calendar)} in TimeTree.`,
         '',
         '1. Call list_calendars to find the calendar IDs.',
-        '2. For each calendar, call get_events with start_after and start_before covering the range as Unix milliseconds, so recurring events are expanded.',
+        fetchStep('the range'),
         '3. Treat timed events as busy. Do not treat all-day events as busy, but mention any that look like a day off or a trip.',
         '4. If you know my country, call get_holidays for the range and skip public holidays.',
         '5. List up to 5 free slots with date, start, and end, earliest first. If there are none, say which day comes closest.',
