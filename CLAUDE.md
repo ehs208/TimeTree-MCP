@@ -36,6 +36,7 @@ Write operations depend on TimeTree web authentication and CSRF handling. Keep e
 - `src/config/config.ts` - TimeTree constants, API paths, and client metadata.
 - `src/client/auth.ts` - Email/password authentication, CSRF extraction, and session state coordination.
 - `src/client/api.ts` - TimeTree HTTP client operations, pagination, and domain-specific API methods.
+- `src/tools/confirmation.ts` - Elicitation prompts that confirm destructive tools before `src/index.ts` runs them.
 - `src/tools/` - MCP tool definitions, input/output shaping, annotations, and output schemas (shared pieces in `shared-schemas.ts`).
 - `src/utils/recurrence.ts` - RRULE/EXDATE expansion and the series edits behind the occurrence tools.
 - `src/types/` - Zod schemas and shared TimeTree types.
@@ -61,6 +62,7 @@ Prefer small changes that follow these boundaries instead of adding new layers o
 - Label IDs `1` through `10` map to the color metadata in `src/types/label-colors.ts`.
 - Recurring series: deleting one occurrence adds it to a single comma-separated `EXDATE` line; editing one creates an event with `parent_id` set to the series uuid; "this and following" rewrites the RRULE to a date-only `UNTIL=YYYYMMDD` (the local day of the previous occurrence).
 - Virtual members are updated and deleted by `uuid`, not `id`, and a PUT clears `one_word`, `birthday`, and `shows_birthday` when they are omitted. Events reference virtual members by `id` in `attachment.virtual_user_attendees`.
+- The server uses SDK v2 `serveStdio`, which serves both the 2025 `initialize` handshake and 2026-07-28. Ask the user with `inputRequired(...)`, not `elicitInput` (it throws on 2026-07-28); on 2025 connections the SDK sends it as a push `elicitation/create`. Confirmation runs only for clients that declare form elicitation.
 - Tools that declare an `outputSchema` must return matching `structuredContent`; `toolResult` in `src/tools/index.ts` adds it from the JSON text, and `tests/tool-metadata.test.mjs` validates every tool.
 
 ## Distribution

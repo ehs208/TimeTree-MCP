@@ -162,6 +162,10 @@ Updates an existing event. Only provide fields you want to change.
 
 ---
 
+### Confirmation before deleting
+
+When the client supports MCP elicitation forms, `delete_event`, `delete_event_occurrence`, `delete_memo`, `delete_event_comment`, `delete_virtual_member`, and `update_calendar_labels` first ask the user to confirm, naming what will change. The tool runs only after the user ticks the box and accepts. Declining, cancelling, or not answering within 2 minutes returns an error and changes nothing. A confirmed result includes `user_confirmed: true`. Clients without elicitation run the tool directly. `TIMETREE_CONFIRM_DESTRUCTIVE=false` turns the form off.
+
 ### delete_event
 
 Permanently deletes an event. Cannot be undone. Returns a "not found" error if the event does not exist or was already deleted.
