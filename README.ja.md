@@ -125,6 +125,8 @@ GUI クライアントが `node` を見つけられない場合は、`command -v
 | ラベルとメンバー | `get_calendar_labels`, `update_calendar_labels`, `get_calendar_members`, `get_calendar_virtual_members`, `create_virtual_member`, `update_virtual_member`, `delete_virtual_member` |
 | その他 | `get_holidays`, `get_recent_activity` |
 
+メンバーの名前がない場合、`list_calendars` と `get_calendar_members` はそのメンバーの名前を空文字列（`""`）で返します。
+
 `create_calendar` は名前（1〜20文字）と用途の明示を必須とします。メンバー招待は行わず、タイムアウト・サーバーエラーでは再試行しません。
 作成後の応答を検証できない場合は、再実行前に既存のカレンダーを確認してください。
 

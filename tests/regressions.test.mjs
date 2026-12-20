@@ -1,5 +1,5 @@
-// Regression tests for session recovery, path-safe IDs, memo/event separation,
-// deleted events in get_updated_events, and the update notice.
+// Regression tests for calendar members, session recovery, path-safe IDs,
+// memo/event separation, deleted events in get_updated_events, and the update notice.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TimeTreeAPIClient } from '../.test-dist/client/api.js';
@@ -9,7 +9,7 @@ import { createGetEventsTool, createGetUpdatedEventsTool } from '../.test-dist/t
 import { createGetCalendarLabelsTool } from '../.test-dist/tools/calendar-metadata-tools.js';
 import { SERVER_VERSION } from '../.test-dist/config/config.js';
 import { isNewerVersion, fetchNewerVersion, formatUpdateNotice } from '../.test-dist/utils/update-check.js';
-import { registerTools } from '../.test-dist/tools/index.js';
+import { registerTools, toolResult } from '../.test-dist/tools/index.js';
 import { readFileSync } from 'node:fs';
 
 function makeEvent(overrides = {}) {
@@ -55,6 +55,64 @@ function makeClient(http, auth = {}) {
     ...auth,
   });
 }
+
+async function callTool(client, name, args = {}) {
+  const tool = registerTools(client).find((candidate) => candidate.name === name);
+  const result = toolResult(tool, await tool.handler(args));
+  assert.notEqual(result.isError, true, result.content[0].text);
+  return result.structuredContent;
+}
+
+test('list_calendars keeps active calendars when member names are null or missing', async () => {
+  const client = makeClient({
+    get: async () => ({
+      calendars: [
+        { id: 1, name: 'Work', calendar_users: [{ id: 10, user_id: 20, name: 'Alex', role: 1 }] },
+        { id: 2, name: 'Team', calendar_users: [
+          { id: 11, user_id: 21, name: null, role: 1 },
+          { id: 12, user_id: 22 },
+          { id: 13, user_id: 23, name: null, deactivated_at: 1 },
+        ] },
+        { id: 3, name: 'Old', deactivated_at: 1, calendar_users: [{ id: 14, user_id: 24, name: null }] },
+      ],
+    }),
+  });
+
+  const result = await callTool(client, 'list_calendars');
+  assert.equal(result.total, 2);
+  assert.deepEqual(result.calendars.map(({ id, users }) => ({ id, users })), [
+    { id: '1', users: [{ name: 'Alex', role: 'owner' }] },
+    { id: '2', users: [{ name: '', role: 'owner' }, { name: '', role: 'member' }] },
+  ]);
+});
+
+test('get_calendar_members preserves IDs and roles for unnamed members and respects include_deactivated', async () => {
+  const client = makeClient({
+    get: async () => ({ calendar_users: [
+      { id: 10, user_id: 20, name: null, role: 1 },
+      { id: 11, user_id: 21, deactivated_at: 1 },
+    ] }),
+  });
+  const active = { id: 10, user_id: 20, name: '', role: 'owner', is_active: true };
+  const result = await callTool(client, 'get_calendar_members', { calendar_id: '1' });
+  assert.deepEqual(result.members, [active]);
+
+  const all = await callTool(client, 'get_calendar_members', { calendar_id: '1', include_deactivated: true });
+  assert.deepEqual(all.members, [active, { id: 11, user_id: 21, name: '', role: 'member', is_active: false }]);
+});
+
+test('get_recent_activity keeps known names when another member has no name', async () => {
+  const client = makeClient({
+    get: async (url) => url.endsWith('/users')
+      ? { calendar_users: [{ id: 10, user_id: 20, name: 'Alex' }, { id: 11, user_id: 21, name: null }] }
+      : { events: [{ id: 'event-1', calendar_id: 1, activities: [
+        { user_id: 20, updated_at: 2 }, { user_id: 21, updated_at: 1 },
+      ] }] },
+  });
+
+  const result = await callTool(client, 'get_recent_activity', { calendar_id: '1' });
+  assert.deepEqual(result.events[0].activities.map((activity) => activity.user_name), ['Alex', null]);
+});
 
 test('rejected session (400, code -493) triggers re-authentication and the call succeeds', async () => {
   let authCount = 0;

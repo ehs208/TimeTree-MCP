@@ -313,7 +313,7 @@ export function createGetCalendarMembersTool(apiClient: TimeTreeAPIClient) {
                   members: members.map((member) => ({
                     id: member.id,
                     user_id: member.user_id,
-                    name: member.name,
+                    name: member.name ?? '',
                     role: member.role === 1 ? 'owner' : 'member',
                     is_active: !member.deactivated_at,
                   })),

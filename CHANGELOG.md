@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-20
+
+### Fixed
+- A missing or `null` member name no longer prevents `list_calendars` from loading, even if the affected calendar or member is inactive. `list_calendars` and `get_calendar_members` return an empty string for the missing name. [#69](https://github.com/ehs208/TimeTree-MCP/issues/69)
+- `get_recent_activity` keeps other members' names when one member has no name.
+
 ## [0.8.1] - 2026-12-05
 
 ### Added
