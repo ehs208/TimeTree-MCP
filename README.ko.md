@@ -125,6 +125,8 @@ GUI 클라이언트가 `node`를 찾지 못하면 `command -v node`로 나온 �
 | 라벨과 멤버 | `get_calendar_labels`, `update_calendar_labels`, `get_calendar_members`, `get_calendar_virtual_members`, `create_virtual_member`, `update_virtual_member`, `delete_virtual_member` |
 | 기타 | `get_holidays`, `get_recent_activity` |
 
+멤버 이름이 없으면 `list_calendars`와 `get_calendar_members`는 해당 멤버의 이름을 빈 문자열(`""`)로 반환합니다.
+
 `create_calendar`에는 이름(1~20자)과 명시적인 용도가 필수입니다. 멤버를 초대하지 않으며 시간 초과나 서버 오류는 재시도하지 않습니다.
 생성 응답을 검증할 수 없으면 다시 시도하기 전에 기존 캘린더를 확인하세요.
 

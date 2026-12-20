@@ -61,7 +61,7 @@ export function createListCalendarsTool(apiClient: TimeTreeAPIClient) {
           const activeUsers = cal.calendar_users
             ?.filter((user) => !user.deactivated_at)
             .map((user) => ({
-              name: user.name,
+              name: user.name ?? '',
               role: user.role === 1 ? 'owner' : 'member',
             })) || [];
 

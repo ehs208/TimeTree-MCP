@@ -131,6 +131,8 @@ Before a delete tool or `update_calendar_labels` runs, the server asks you to co
 
 The server also offers two MCP prompts in clients that show them, for example as `/mcp__timetree__weekly_briefing` in Claude Code (the middle part is the name you registered the server under). `weekly_briefing` summarizes this week or next week day by day. `find_free_time` lists free slots of a given length. Both only read your calendars.
 
+If a member has no name, `list_calendars` and `get_calendar_members` return an empty string (`""`) for that member’s name.
+
 `create_calendar` requires a name (1–20 characters) and an explicit purpose. It does not invite members. Timeouts and server errors are not retried.
 If the creation response cannot be validated, check existing calendars before trying again.
 

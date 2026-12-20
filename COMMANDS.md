@@ -49,7 +49,7 @@ Both prompts only read: they tell the model not to create, change, or delete any
 
 ### list_calendars
 
-Returns all active calendars with IDs, names, and participant info.
+Returns all active calendars with IDs, names, and active members. If TimeTree omits a member's name or returns `null`, the member stays in the list with `name: ""`.
 
 | Parameter | Required | Description |
 |-----------|----------|-------------|
@@ -306,6 +306,8 @@ Example prompt: "Read the image in the comments on my appointment and summarize 
 | `delete_virtual_member` | `calendar_id`, `virtual_member_uuid` |
 | `get_current_user` | *(none)* |
 
+`get_calendar_members` returns `name: ""` for members without a name. Their IDs and roles are still available. Set `include_deactivated` to `true` to include inactive members.
+
 Virtual members are people or things without a TimeTree account, such as a child, pet, or car. `type` is one of `child`, `pet`, `car`, `grandfather`, `grandmother`, `other` (default). `birthday` is `YYYY-MM-DD`, and `update_virtual_member` with `birthday: null` removes it; `shows_birthday` needs a birthday. A calendar can have at most 10 virtual members.
 
 `get_calendar_virtual_members` returns two identifiers: put `id` in an event's `virtual_user_attendees`, and use `uuid` as `virtual_member_uuid` to update or delete. Updating resends the member's current fields with the changes, because TimeTree clears the short description and birthday when they are left out.
@@ -346,7 +348,7 @@ Lists recently changed events and memos, newest first, with who did what. TimeTr
 | `since` | No | Unix timestamp (ms) — only return activity after this time |
 | `limit` | No | Maximum number of events to return (1-100, default 20) |
 
-Each activity lists `actions` such as `created`, `title_updated`, `date_updated`, `label_updated`, `note_updated`, `location_updated`, `reminder_updated`, `url_updated`, `checklist_updated`, or `deleted`, plus the member who made the change.
+Each activity lists `actions` such as `created`, `title_updated`, `date_updated`, `label_updated`, `note_updated`, `location_updated`, `reminder_updated`, `url_updated`, `checklist_updated`, or `deleted`, plus the member who made the change. If a member's name is unavailable, their `user_name` is `null`. Other members keep their names.
 
 **Example prompts:**
 - "What changed in our family calendar this week?"
